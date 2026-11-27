@@ -3,6 +3,7 @@ using Cafe.Data;
 using Cafe.Repository.Abstarct;
 using Cafe.Repository.Concreate;
 using Cafe.Service;
+using Cafe.Web.Security;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
@@ -13,7 +14,10 @@ var builder = WebApplication.CreateBuilder(args);
 // --------------------------------------------------
 // 1. Controllers
 // --------------------------------------------------
-builder.Services.AddControllers();
+builder.Services.AddControllers(options =>
+{
+    options.ModelBinderProviders.Insert(0, new EncryptedIntModelBinderProvider());
+});
 
 // --------------------------------------------------
 // 2. Database Context (PostgreSQL / Supabase)

@@ -3,10 +3,12 @@ using System.Collections.Generic;
 using System.Threading.Tasks;
 using Cafe.Model.Model;
 using Cafe.Repository.Abstarct;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
 namespace Cafe.Web.Controllers
 {
+    [Authorize(Roles = "Admin")]
     [Route("api/[controller]")]
     [ApiController]
     public class TableController : ControllerBase
@@ -43,8 +45,8 @@ namespace Cafe.Web.Controllers
         /// Retrieves a single cafe table by its ID.
         /// Routes: GET /api/table/{id}, GET /api/tables/{id}
         /// </summary>
-        [HttpGet("{id:int}")]
-        [HttpGet("/api/tables/{id:int}")]
+        [HttpGet("{id}")]
+        [HttpGet("/api/tables/{id}")]
         [ProducesResponseType(typeof(TableDto), 200)]
         [ProducesResponseType(404)]
         public async Task<IActionResult> GetTableById(int id)
@@ -98,8 +100,8 @@ namespace Cafe.Web.Controllers
         /// Updates an existing table's details (number, capacity, status).
         /// Routes: PUT /api/table/{id}, PUT /api/tables/{id}
         /// </summary>
-        [HttpPut("{id:int}")]
-        [HttpPut("/api/tables/{id:int}")]
+        [HttpPut("{id}")]
+        [HttpPut("/api/tables/{id}")]
         [ProducesResponseType(typeof(TableDto), 200)]
         [ProducesResponseType(400)]
         [ProducesResponseType(404)]
@@ -133,8 +135,8 @@ namespace Cafe.Web.Controllers
         /// Updates only the status of an existing table.
         /// Routes: PATCH /api/table/{id}/status, PATCH /api/tables/{id}/status
         /// </summary>
-        [HttpPatch("{id:int}/status")]
-        [HttpPatch("/api/tables/{id:int}/status")]
+        [HttpPatch("{id}/status")]
+        [HttpPatch("/api/tables/{id}/status")]
         [ProducesResponseType(typeof(TableDto), 200)]
         [ProducesResponseType(400)]
         [ProducesResponseType(404)]
@@ -164,8 +166,8 @@ namespace Cafe.Web.Controllers
         /// Deletes a cafe table by its ID.
         /// Routes: DELETE /api/table/{id}, DELETE /api/tables/{id}
         /// </summary>
-        [HttpDelete("{id:int}")]
-        [HttpDelete("/api/tables/{id:int}")]
+        [HttpDelete("{id}")]
+        [HttpDelete("/api/tables/{id}")]
         [ProducesResponseType(200)]
         [ProducesResponseType(404)]
         public async Task<IActionResult> DeleteTable(int id)

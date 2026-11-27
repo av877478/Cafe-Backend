@@ -3,10 +3,12 @@ using System.Collections.Generic;
 using System.Threading.Tasks;
 using Cafe.Model.Model;
 using Cafe.Repository.Abstarct;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
 namespace Cafe.Web.Controllers
 {
+    [Authorize(Roles = "Admin")]
     [Route("api/[controller]")]
     [Route("api/categories")]
     [ApiController]
@@ -44,7 +46,7 @@ namespace Cafe.Web.Controllers
         /// Retrieves a single category by ID.
         /// Routes: GET /api/category/{id}, GET /api/categories/{id}
         /// </summary>
-        [HttpGet("{id:int}")]
+        [HttpGet("{id}")]
         [ProducesResponseType(typeof(CategoryDto), 200)]
         [ProducesResponseType(404)]
         public async Task<IActionResult> GetCategoryById(int id)
@@ -97,7 +99,7 @@ namespace Cafe.Web.Controllers
         /// Updates an existing category.
         /// Routes: PUT /api/category/{id}, PUT /api/categories/{id}
         /// </summary>
-        [HttpPut("{id:int}")]
+        [HttpPut("{id}")]
         [ProducesResponseType(typeof(CategoryDto), 200)]
         [ProducesResponseType(400)]
         [ProducesResponseType(404)]
@@ -131,7 +133,7 @@ namespace Cafe.Web.Controllers
         /// Updates the active status of a category.
         /// Routes: PATCH /api/category/{id}/status, PATCH /api/categories/{id}/status
         /// </summary>
-        [HttpPatch("{id:int}/status")]
+        [HttpPatch("{id}/status")]
         [ProducesResponseType(typeof(CategoryDto), 200)]
         [ProducesResponseType(404)]
         public async Task<IActionResult> UpdateCategoryStatus(int id, [FromBody] UpdateCategoryStatusDto request)
@@ -174,7 +176,7 @@ namespace Cafe.Web.Controllers
         /// Deletes a category by ID.
         /// Routes: DELETE /api/category/{id}, DELETE /api/categories/{id}
         /// </summary>
-        [HttpDelete("{id:int}")]
+        [HttpDelete("{id}")]
         [ProducesResponseType(200)]
         [ProducesResponseType(404)]
         public async Task<IActionResult> DeleteCategory(int id)

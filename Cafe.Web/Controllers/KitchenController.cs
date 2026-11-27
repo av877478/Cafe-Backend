@@ -3,10 +3,13 @@ using System.Collections.Generic;
 using System.Threading.Tasks;
 using Cafe.Model.Model;
 using Cafe.Repository.Abstarct;
+using Cafe.Web.Security;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
 namespace Cafe.Web.Controllers
 {
+    [Authorize(Roles = "Admin,Staff")]
     [Route("api/kitchen")]
     [ApiController]
     public class KitchenController : ControllerBase

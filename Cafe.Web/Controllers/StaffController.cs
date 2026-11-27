@@ -3,10 +3,12 @@ using System.Collections.Generic;
 using System.Threading.Tasks;
 using Cafe.Model.Model;
 using Cafe.Repository.Abstarct;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
 namespace Cafe.Web.Controllers
 {
+    [Authorize(Roles = "Admin,Staff")]
     [Route("api/staff")]
     [ApiController]
     public class StaffController : ControllerBase
@@ -41,7 +43,7 @@ namespace Cafe.Web.Controllers
         /// Retrieves a single staff member by ID.
         /// Route: GET /api/staff/{id}
         /// </summary>
-        [HttpGet("{id:int}")]
+        [HttpGet("{id}")]
         [ProducesResponseType(typeof(StaffMemberDto), 200)]
         [ProducesResponseType(404)]
         public async Task<IActionResult> GetStaffById(int id)
@@ -65,6 +67,7 @@ namespace Cafe.Web.Controllers
         /// Adds a new staff member.
         /// Route: POST /api/staff
         /// </summary>
+        [Authorize(Roles = "Admin")]
         [HttpPost]
         [ProducesResponseType(typeof(StaffMemberDto), 201)]
         [ProducesResponseType(400)]
@@ -94,7 +97,8 @@ namespace Cafe.Web.Controllers
         /// Updates an existing staff member.
         /// Route: PUT /api/staff/{id}
         /// </summary>
-        [HttpPut("{id:int}")]
+        [Authorize(Roles = "Admin")]
+        [HttpPut("{id}")]
         [ProducesResponseType(typeof(StaffMemberDto), 200)]
         [ProducesResponseType(400)]
         [ProducesResponseType(404)]
@@ -128,7 +132,8 @@ namespace Cafe.Web.Controllers
         /// Deletes a staff member.
         /// Route: DELETE /api/staff/{id}
         /// </summary>
-        [HttpDelete("{id:int}")]
+        [Authorize(Roles = "Admin")]
+        [HttpDelete("{id}")]
         [ProducesResponseType(200)]
         [ProducesResponseType(404)]
         public async Task<IActionResult> DeleteStaff(int id)

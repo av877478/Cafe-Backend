@@ -3,10 +3,13 @@ using System.Collections.Generic;
 using System.Threading.Tasks;
 using Cafe.Model.Model;
 using Cafe.Repository.Abstarct;
+using Cafe.Web.Security;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
 namespace Cafe.Web.Controllers
 {
+    [AllowAnonymous]
     [Route("api/customer/menu")]
     [Route("api/catalog/menu")]
     [ApiController]
@@ -31,6 +34,7 @@ namespace Cafe.Web.Controllers
         {
             try
             {
+                categoryId = UrlIdProtector.UnprotectIfEncrypted(categoryId);
                 var menu = await _customerMenuRepository.GetCustomerMenuAsync(categoryId, search);
                 return Ok(menu);
             }
@@ -84,7 +88,7 @@ namespace Cafe.Web.Controllers
         /// Retrieves detailed information for a single product by ID, including its customization groups.
         /// Route: GET /api/customer/menu/products/{id}
         /// </summary>
-        [HttpGet("products/{id:int}")]
+        [HttpGet("products/{id}")]
         [ProducesResponseType(typeof(ProductDto), 200)]
         [ProducesResponseType(404)]
         public async Task<IActionResult> GetCustomerProductById(int id)

@@ -3,10 +3,13 @@ using System.Collections.Generic;
 using System.Threading.Tasks;
 using Cafe.Model.Model;
 using Cafe.Repository.Abstarct;
+using Cafe.Web.Security;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
 namespace Cafe.Web.Controllers
 {
+    [Authorize(Roles = "Admin,Staff")]
     [Route("api/[controller]")]
     [Route("api/orders")]
     [Route("api/customer/orders")]
@@ -49,6 +52,7 @@ namespace Cafe.Web.Controllers
         /// Retrieves a single order by ID or order number (e.g. 'ORD-1001').
         /// Routes: GET /api/order/{id}, GET /api/orders/{id}
         /// </summary>
+        [AllowAnonymous]
         [HttpGet("{id}")]
         [ProducesResponseType(typeof(OrderDto), 200)]
         [ProducesResponseType(404)]
@@ -56,6 +60,7 @@ namespace Cafe.Web.Controllers
         {
             try
             {
+                id = UrlIdProtector.UnprotectIfEncrypted(id);
                 var order = await _orderRepository.GetOrderByIdAsync(id);
                 if (order == null)
                 {
@@ -73,6 +78,7 @@ namespace Cafe.Web.Controllers
         /// Creates a new order.
         /// Routes: POST /api/order, POST /api/orders
         /// </summary>
+        [AllowAnonymous]
         [HttpPost]
         [ProducesResponseType(typeof(OrderDto), 201)]
         [ProducesResponseType(400)]
@@ -294,6 +300,7 @@ namespace Cafe.Web.Controllers
         /// Retrieves past orders for a specific customer by name (for customer profile orders tab).
         /// Routes: GET /api/orders/customer/{customerName}, GET /api/customer/orders/customer/{customerName}
         /// </summary>
+        [AllowAnonymous]
         [HttpGet("customer/{customerName}")]
         [ProducesResponseType(typeof(List<OrderDto>), 200)]
         public async Task<IActionResult> GetCustomerOrders(string customerName)
@@ -313,6 +320,7 @@ namespace Cafe.Web.Controllers
         /// Allows a customer or staff to cancel an order that is still pending or waiting for confirmation.
         /// Routes: POST /api/orders/{id}/cancel, POST /api/customer/orders/{id}/cancel
         /// </summary>
+        [AllowAnonymous]
         [HttpPost("{id}/cancel")]
         [ProducesResponseType(typeof(OrderDto), 200)]
         [ProducesResponseType(400)]
@@ -321,6 +329,7 @@ namespace Cafe.Web.Controllers
         {
             try
             {
+                id = UrlIdProtector.UnprotectIfEncrypted(id);
                 var cancelled = await _orderRepository.CancelCustomerOrderAsync(id, request?.Reason);
                 return Ok(cancelled);
             }
@@ -342,6 +351,7 @@ namespace Cafe.Web.Controllers
         /// Retrieves items and live availability for reordering a past order.
         /// Routes: GET /api/orders/{id}/reorder, GET /api/customer/orders/{id}/reorder
         /// </summary>
+        [AllowAnonymous]
         [HttpGet("{id}/reorder")]
         [ProducesResponseType(typeof(ReorderResponseDto), 200)]
         [ProducesResponseType(404)]
@@ -349,6 +359,7 @@ namespace Cafe.Web.Controllers
         {
             try
             {
+                id = UrlIdProtector.UnprotectIfEncrypted(id);
                 var reorder = await _orderRepository.GetReorderDetailsAsync(id);
                 return Ok(reorder);
             }

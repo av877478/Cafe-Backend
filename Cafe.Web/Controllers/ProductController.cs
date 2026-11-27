@@ -3,10 +3,13 @@ using System.Collections.Generic;
 using System.Threading.Tasks;
 using Cafe.Model.Model;
 using Cafe.Repository.Abstarct;
+using Cafe.Web.Security;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
 namespace Cafe.Web.Controllers
 {
+    [Authorize(Roles = "Admin")]
     [Route("api/[controller]")]
     [Route("api/products")]
     [ApiController]
@@ -48,7 +51,7 @@ namespace Cafe.Web.Controllers
         /// Retrieves a single product by ID.
         /// Routes: GET /api/product/{id}, GET /api/products/{id}
         /// </summary>
-        [HttpGet("{id:int}")]
+        [HttpGet("{id}")]
         [ProducesResponseType(typeof(ProductDto), 200)]
         [ProducesResponseType(404)]
         public async Task<IActionResult> GetProductById(int id)
@@ -105,7 +108,7 @@ namespace Cafe.Web.Controllers
         /// Updates an existing product.
         /// Routes: PUT /api/product/{id}, PUT /api/products/{id}
         /// </summary>
-        [HttpPut("{id:int}")]
+        [HttpPut("{id}")]
         [ProducesResponseType(typeof(ProductDto), 200)]
         [ProducesResponseType(400)]
         [ProducesResponseType(404)]
@@ -143,7 +146,7 @@ namespace Cafe.Web.Controllers
         /// Updates only the status of an existing product (Active | Inactive | Out of Stock).
         /// Routes: PATCH /api/product/{id}/status, PATCH /api/products/{id}/status
         /// </summary>
-        [HttpPatch("{id:int}/status")]
+        [HttpPatch("{id}/status")]
         [ProducesResponseType(typeof(ProductDto), 200)]
         [ProducesResponseType(400)]
         [ProducesResponseType(404)]
@@ -177,7 +180,7 @@ namespace Cafe.Web.Controllers
         /// Deletes a product by ID.
         /// Routes: DELETE /api/product/{id}, DELETE /api/products/{id}
         /// </summary>
-        [HttpDelete("{id:int}")]
+        [HttpDelete("{id}")]
         [ProducesResponseType(200)]
         [ProducesResponseType(404)]
         public async Task<IActionResult> DeleteProduct(int id)

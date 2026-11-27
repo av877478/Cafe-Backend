@@ -2,10 +2,12 @@ using System;
 using System.Threading.Tasks;
 using Cafe.Model.Model;
 using Cafe.Repository.Abstarct;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
 namespace Cafe.Web.Controllers
 {
+    [Authorize(Roles = "Admin")]
     [Route("api/[controller]")]
     [Route("api/settings")]
     [ApiController]
@@ -22,6 +24,7 @@ namespace Cafe.Web.Controllers
         /// Retrieves the global cafe settings (General, Hours, Financials, Notifications, Security).
         /// Routes: GET /api/setting, GET /api/settings
         /// </summary>
+        [AllowAnonymous]
         [HttpGet]
         [ProducesResponseType(typeof(CafeSettingsDto), 200)]
         public async Task<IActionResult> GetSettings()

@@ -3,6 +3,7 @@ using System.IO;
 using System.Threading.Tasks;
 using Cafe.Model.Model;
 using Cafe.Repository.Abstarct;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 
@@ -13,8 +14,9 @@ namespace Cafe.Web.Controllers
         public IFormFile? File { get; set; }
     }
 
+    [Authorize(Roles = "Admin")]
     [ApiController]
-    [Route("api/products/{productId:int}/visualization")]
+    [Route("api/products/{productId}/visualization")]
     public class ProductVisualizationController : ControllerBase
     {
         private readonly IProductVisualizationRepository _visualizationRepository;
@@ -28,6 +30,7 @@ namespace Cafe.Web.Controllers
         /// Retrieves the 3D and AR visualization configuration for a product.
         /// Route: GET /api/products/{productId}/visualization
         /// </summary>
+        [AllowAnonymous]
         [HttpGet]
         [ProducesResponseType(typeof(ProductVisualizationDto), StatusCodes.Status200OK)]
         [ProducesResponseType(StatusCodes.Status404NotFound)]

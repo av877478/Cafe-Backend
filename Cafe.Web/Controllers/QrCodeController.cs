@@ -3,10 +3,12 @@ using System.Collections.Generic;
 using System.Threading.Tasks;
 using Cafe.Model.Model;
 using Cafe.Repository.Abstarct;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
 namespace Cafe.Web.Controllers
 {
+    [Authorize(Roles = "Admin")]
     [Route("api/[controller]")]
     [Route("api/qr-codes")]
     [ApiController]
@@ -42,7 +44,7 @@ namespace Cafe.Web.Controllers
         /// Retrieves a specific QR code by ID.
         /// Routes: GET /api/qrcode/{id}, GET /api/qr-codes/{id}
         /// </summary>
-        [HttpGet("{id:int}")]
+        [HttpGet("{id}")]
         [ProducesResponseType(typeof(QRCodeDataDto), 200)]
         [ProducesResponseType(404)]
         public async Task<IActionResult> GetQrCodeById(int id)
@@ -66,7 +68,7 @@ namespace Cafe.Web.Controllers
         /// Retrieves active QR code for a specific table ID.
         /// Routes: GET /api/qrcode/table/{tableId}, GET /api/qr-codes/table/{tableId}
         /// </summary>
-        [HttpGet("table/{tableId:int}")]
+        [HttpGet("table/{tableId}")]
         [ProducesResponseType(typeof(QRCodeDataDto), 200)]
         [ProducesResponseType(404)]
         public async Task<IActionResult> GetQrCodeByTableId(int tableId)
@@ -120,7 +122,7 @@ namespace Cafe.Web.Controllers
         /// Revokes an existing QR code.
         /// Routes: POST /api/qrcode/{id}/revoke, POST /api/qr-codes/{id}/revoke
         /// </summary>
-        [HttpPost("{id:int}/revoke")]
+        [HttpPost("{id}/revoke")]
         [ProducesResponseType(200)]
         [ProducesResponseType(404)]
         public async Task<IActionResult> RevokeQrCode(int id)
@@ -144,7 +146,7 @@ namespace Cafe.Web.Controllers
         /// Streams high-resolution PNG image of the QR code.
         /// Routes: GET /api/qrcode/{id}/image, GET /api/qr-codes/{id}/image
         /// </summary>
-        [HttpGet("{id:int}/image")]
+        [HttpGet("{id}/image")]
         [Produces("image/png")]
         [ProducesResponseType(200)]
         [ProducesResponseType(404)]
@@ -171,7 +173,7 @@ namespace Cafe.Web.Controllers
         /// Downloads the table QR code PNG image file as an attachment.
         /// Routes: GET /api/qrcode/{id}/download, GET /api/qr-codes/{id}/download
         /// </summary>
-        [HttpGet("{id:int}/download")]
+        [HttpGet("{id}/download")]
         [Produces("image/png")]
         [ProducesResponseType(200)]
         [ProducesResponseType(404)]
@@ -199,6 +201,7 @@ namespace Cafe.Web.Controllers
         /// Validates a scanned QR token and returns the assigned table number.
         /// Routes: GET /api/qrcode/resolve/{token}, GET /api/qr-codes/resolve/{token}
         /// </summary>
+        [AllowAnonymous]
         [HttpGet("resolve/{token}")]
         [ProducesResponseType(200)]
         [ProducesResponseType(400)]
