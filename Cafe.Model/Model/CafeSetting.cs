@@ -14,6 +14,10 @@ namespace Cafe.Model.Model
         public string Phone { get; set; } = "+1 (555) 123-4567";
         public string Email { get; set; } = "hello@artisancafe.com";
         public string FestivalTheme { get; set; } = "normal";
+        public bool EnableCustomerGame { get; set; } = false;
+
+        // Customer & Admin UI Color Theme stored as JSON
+        public string CustomerThemeJson { get; set; } = string.Empty;
 
         // Operating Hours stored as JSON
         public string HoursJson { get; set; } = string.Empty;

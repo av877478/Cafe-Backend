@@ -236,6 +236,10 @@ using (var scope = app.Services.CreateScope())
     {
         var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
         db.Database.ExecuteSqlRaw(@"
+            ALTER TABLE ""Settings"" ADD COLUMN IF NOT EXISTS ""CustomerThemeJson"" TEXT NOT NULL DEFAULT '';
+            ALTER TABLE ""Settings"" ADD COLUMN IF NOT EXISTS ""EnableCustomerGame"" BOOLEAN NOT NULL DEFAULT FALSE;
+        ");
+        db.Database.ExecuteSqlRaw(@"
             CREATE TABLE IF NOT EXISTS ""ProductVisualizations"" (
                 ""Id"" SERIAL PRIMARY KEY,
                 ""ProductId"" INTEGER NOT NULL UNIQUE,

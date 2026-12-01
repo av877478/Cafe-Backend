@@ -19,6 +19,23 @@ namespace Cafe.Model.Model
         public string Phone { get; set; } = "+1 (555) 123-4567";
         public string Email { get; set; } = "hello@artisancafe.com";
         public string FestivalTheme { get; set; } = "normal";
+        public bool EnableCustomerGame { get; set; } = false;
+    }
+
+    public class CustomerThemeDto
+    {
+        public string PresetId { get; set; } = "classic";
+        public string BackgroundColor { get; set; } = "#C9B88C";
+        public string CardBgColor { get; set; } = "#FFFFFF";
+        public string TextColor { get; set; } = "#4E220F";
+        public string MutedTextColor { get; set; } = "#78716C";
+        public string PrimaryColor { get; set; } = "#9D6638";
+        public string ButtonTextColor { get; set; } = "#FFFFFF";
+        public string AccentColor { get; set; } = "#C58B55";
+        public string HeaderBgColor { get; set; } = "#FFFFFF";
+        public string HeaderTextColor { get; set; } = "#4E220F";
+        public string? HeroTextColor { get; set; }
+        public string? HeroTaglineColor { get; set; }
     }
 
     public class FinancialSettingsDto
@@ -46,6 +63,7 @@ namespace Cafe.Model.Model
     public class CafeSettingsDto
     {
         public GeneralSettingsDto General { get; set; } = new();
+        public CustomerThemeDto? CustomerTheme { get; set; }
         public List<OperatingHourDto> Hours { get; set; } = new();
         public FinancialSettingsDto Financial { get; set; } = new();
         public NotificationSettingsDto Notifications { get; set; } = new();

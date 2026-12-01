@@ -54,6 +54,16 @@ namespace Cafe.Service
                 entity.Phone = dto.General.Phone ?? string.Empty;
                 entity.Email = dto.General.Email ?? string.Empty;
                 entity.FestivalTheme = !string.IsNullOrWhiteSpace(dto.General.FestivalTheme) ? dto.General.FestivalTheme.ToLowerInvariant() : "normal";
+                entity.EnableCustomerGame = dto.General.EnableCustomerGame;
+            }
+
+            // Customer & Admin UI Color Theme
+            if (dto.CustomerTheme != null)
+            {
+                entity.CustomerThemeJson = JsonSerializer.Serialize(dto.CustomerTheme, new JsonSerializerOptions
+                {
+                    PropertyNamingPolicy = JsonNamingPolicy.CamelCase
+                });
             }
 
             // Hours
@@ -108,6 +118,21 @@ namespace Cafe.Service
                 hours = GetDefaultHours();
             }
 
+            CustomerThemeDto? customerTheme = null;
+            if (!string.IsNullOrWhiteSpace(entity.CustomerThemeJson))
+            {
+                try
+                {
+                    customerTheme = JsonSerializer.Deserialize<CustomerThemeDto>(
+                        entity.CustomerThemeJson,
+                        new JsonSerializerOptions { PropertyNameCaseInsensitive = true });
+                }
+                catch
+                {
+                    customerTheme = null;
+                }
+            }
+
             return new CafeSettingsDto
             {
                 General = new GeneralSettingsDto
@@ -118,8 +143,10 @@ namespace Cafe.Service
                     Address = entity.Address,
                     Phone = entity.Phone,
                     Email = entity.Email,
-                    FestivalTheme = entity.FestivalTheme
+                    FestivalTheme = entity.FestivalTheme,
+                    EnableCustomerGame = entity.EnableCustomerGame
                 },
+                CustomerTheme = customerTheme,
                 Hours = hours,
                 Financial = new FinancialSettingsDto
                 {
@@ -155,6 +182,8 @@ namespace Cafe.Service
                 Phone = "+1 (555) 123-4567",
                 Email = "hello@artisancafe.com",
                 FestivalTheme = "normal",
+                EnableCustomerGame = false,
+                CustomerThemeJson = string.Empty,
                 HoursJson = JsonSerializer.Serialize(defaultHours),
                 TaxRate = 8.5m,
                 Currency = "USD",
