@@ -67,6 +67,7 @@ builder.Services.AddScoped<IReportRepository, ReportRepository>();
 builder.Services.AddMemoryCache();
 builder.Services.AddSingleton<ThemeBroadcastHub>();
 builder.Services.AddScoped<ThemeService>();
+builder.Services.AddScoped<WeatherService>();
 
 builder.Services.AddScoped<SettingService>();
 builder.Services.AddScoped<ISettingRepository, SettingRepository>();
@@ -410,6 +411,26 @@ using (var scope = app.Services.CreateScope())
                 }
             };
             db.AppThemes.AddRange(presets);
+            db.SaveChanges();
+        }
+
+        db.Database.ExecuteSqlRaw(@"
+            CREATE TABLE IF NOT EXISTS ""weather"" (
+                ""id"" SERIAL PRIMARY KEY,
+                ""location"" VARCHAR(100) NOT NULL DEFAULT 'Little Talk Cafe',
+                ""temperature_c"" NUMERIC(5,2) NOT NULL DEFAULT 24.0,
+                ""condition"" VARCHAR(50) NOT NULL DEFAULT 'Clear',
+                ""humidity"" INTEGER NOT NULL DEFAULT 50,
+                ""wind_speed_kmh"" NUMERIC(6,2) NOT NULL DEFAULT 8.0,
+                ""icon"" VARCHAR(20) NOT NULL DEFAULT '☀️',
+                ""created_at"" TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT NOW(),
+                ""updated_at"" TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT NOW()
+            );
+        ");
+
+        if (!db.Weathers.Any())
+        {
+            db.Weathers.Add(WeatherService.CreateInitialEntity());
             db.SaveChanges();
         }
     }

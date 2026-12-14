@@ -22,6 +22,7 @@ namespace Cafe.Data
         public DbSet<CafeSetting> Settings { get; set; } = null!;
         public DbSet<ProductVisualization> ProductVisualizations { get; set; } = null!;
         public DbSet<AppTheme> AppThemes { get; set; } = null!;
+        public DbSet<Weather> Weathers { get; set; } = null!;
 
         protected override void OnModelCreating(ModelBuilder modelBuilder)
         {
