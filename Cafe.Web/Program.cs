@@ -1,10 +1,12 @@
 using System.Text;
+using System.Threading.RateLimiting;
 using Cafe.Data;
 using Cafe.Repository.Abstarct;
 using Cafe.Repository.Concreate;
 using Cafe.Service;
 using Cafe.Web.Security;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
 using Microsoft.OpenApi.Models;
@@ -62,6 +64,10 @@ builder.Services.AddScoped<IStaffRepository, StaffRepository>();
 builder.Services.AddScoped<ReportService>();
 builder.Services.AddScoped<IReportRepository, ReportRepository>();
 
+builder.Services.AddMemoryCache();
+builder.Services.AddSingleton<ThemeBroadcastHub>();
+builder.Services.AddScoped<ThemeService>();
+
 builder.Services.AddScoped<SettingService>();
 builder.Services.AddScoped<ISettingRepository, SettingRepository>();
 
@@ -78,8 +84,20 @@ builder.Services.AddScoped<DashboardService>();
 builder.Services.AddScoped<IDashboardRepository, DashboardRepository>();
 
 // --------------------------------------------------
-// 4. CORS Policy (For Angular Admin Frontend)
+// 4. CORS Policy (Explicit Allowlist)
 // --------------------------------------------------
+var configuredOrigins = builder.Configuration.GetSection("Cors:AllowedOrigins").Get<string[]>() ?? Array.Empty<string>();
+var frontendBaseUrl = builder.Configuration["Frontend:BaseUrl"];
+var allowedOrigins = new HashSet<string>(configuredOrigins, StringComparer.OrdinalIgnoreCase)
+{
+    "http://localhost:4200",
+    "https://localhost:4200"
+};
+if (!string.IsNullOrWhiteSpace(frontendBaseUrl))
+{
+    allowedOrigins.Add(frontendBaseUrl.TrimEnd('/'));
+}
+
 builder.Services.AddCors(options =>
 {
     options.AddPolicy("AllowFrontend", policy =>
@@ -87,13 +105,16 @@ builder.Services.AddCors(options =>
         policy.SetIsOriginAllowed(origin =>
             {
                 if (string.IsNullOrWhiteSpace(origin)) return false;
-                var uri = new Uri(origin);
-                return uri.Host == "localhost" ||
-                       uri.Host == "127.0.0.1" ||
-                       uri.Host.StartsWith("192.168.") ||
-                       uri.Host.StartsWith("10.") ||
-                       uri.Host.StartsWith("172.") ||
-                       uri.Host.EndsWith("vercel.app");
+                var normalized = origin.TrimEnd('/');
+                if (allowedOrigins.Contains(normalized)) return true;
+
+                if (builder.Environment.IsDevelopment() && Uri.TryCreate(normalized, UriKind.Absolute, out var uri))
+                {
+                    return uri.Host.Equals("localhost", StringComparison.OrdinalIgnoreCase) ||
+                           uri.Host.Equals("127.0.0.1", StringComparison.OrdinalIgnoreCase);
+                }
+
+                return false;
             })
             .AllowAnyHeader()
             .AllowAnyMethod()
@@ -102,9 +123,43 @@ builder.Services.AddCors(options =>
 });
 
 // --------------------------------------------------
+// 4b. Rate Limiting (Brute-force & Abuse Protection)
+// --------------------------------------------------
+builder.Services.AddRateLimiter(options =>
+{
+    options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+
+    options.AddPolicy("auth", httpContext =>
+        RateLimitPartition.GetFixedWindowLimiter(
+            partitionKey: httpContext.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+            factory: _ => new FixedWindowRateLimiterOptions
+            {
+                PermitLimit = 10,
+                Window = TimeSpan.FromMinutes(1),
+                QueueLimit = 0
+            }));
+
+    options.AddPolicy("checkout", httpContext =>
+        RateLimitPartition.GetFixedWindowLimiter(
+            partitionKey: httpContext.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+            factory: _ => new FixedWindowRateLimiterOptions
+            {
+                PermitLimit = 20,
+                Window = TimeSpan.FromMinutes(1),
+                QueueLimit = 0
+            }));
+});
+
+// --------------------------------------------------
 // 5. JWT Authentication & Authorization
 // --------------------------------------------------
-var jwtKey = builder.Configuration["Jwt:Key"] ?? "zzK45SVMtqn9zNjnuD7YXVdshbdvrtvrxoO6zE2IEm";
+var jwtKey = builder.Configuration["Jwt:Key"];
+if (string.IsNullOrWhiteSpace(jwtKey) ||
+    jwtKey.StartsWith("SET_STRONG_", StringComparison.OrdinalIgnoreCase) ||
+    jwtKey.Length < 32)
+{
+    throw new InvalidOperationException("Jwt:Key must be configured via environment variables or user secrets and be at least 32 characters long.");
+}
 var keyBytes = Encoding.UTF8.GetBytes(jwtKey);
 
 builder.Services.AddAuthentication(options =>
@@ -114,7 +169,7 @@ builder.Services.AddAuthentication(options =>
 })
 .AddJwtBearer(options =>
 {
-    options.RequireHttpsMetadata = false;
+    options.RequireHttpsMetadata = !builder.Environment.IsDevelopment();
     options.SaveToken = true;
     options.TokenValidationParameters = new TokenValidationParameters
     {
@@ -179,26 +234,32 @@ builder.Services.AddSwaggerGen(options =>
 // --------------------------------------------------
 var app = builder.Build();
 
-// Swagger Middleware for API Testing
-app.UseSwagger();
-app.UseSwaggerUI();
+// Swagger Middleware (Development only)
+if (app.Environment.IsDevelopment())
+{
+    app.UseSwagger();
+    app.UseSwaggerUI();
+}
+
+// Security Response Headers
+app.Use(async (context, next) =>
+{
+    context.Response.Headers["X-Content-Type-Options"] = "nosniff";
+    context.Response.Headers["X-Frame-Options"] = "DENY";
+    context.Response.Headers["Referrer-Policy"] = "strict-origin-when-cross-origin";
+    context.Response.Headers["Permissions-Policy"] = "camera=(), microphone=(), geolocation=()";
+    await next();
+});
 
 if (!app.Environment.IsProduction())
 {
     app.UseHttpsRedirection();
 }
-//app.UseSwaggerUI(c =>
-//{
-//    c.SwaggerEndpoint("/swagger/v1/swagger.json", "Cafe API v1");
-//    c.RoutePrefix = "swagger"; // http://localhost:5050/swagger
-//    c.DisplayRequestDuration();
-//    c.EnableTryItOutByDefault();
-//    c.DocumentTitle = "Cafe Management API - Swagger UI";
-//});
 
 app.UseCors("AllowFrontend");
+app.UseRateLimiter();
 
-// Configure Static Files with 3D model & all modern image MIME types
+// Configure Static Files with 3D model & safe image MIME types (no SVG script execution)
 var contentTypeProvider = new Microsoft.AspNetCore.StaticFiles.FileExtensionContentTypeProvider();
 contentTypeProvider.Mappings[".glb"] = "model/gltf-binary";
 contentTypeProvider.Mappings[".gltf"] = "model/gltf+json";
@@ -208,7 +269,6 @@ contentTypeProvider.Mappings[".webp"] = "image/webp";
 contentTypeProvider.Mappings[".avif"] = "image/avif";
 contentTypeProvider.Mappings[".heic"] = "image/heic";
 contentTypeProvider.Mappings[".heif"] = "image/heif";
-contentTypeProvider.Mappings[".svg"] = "image/svg+xml";
 
 // Ensure upload folders exist
 var uploadsModelsPath = Path.Combine(app.Environment.ContentRootPath, "wwwroot", "uploads", "models");
@@ -254,11 +314,109 @@ using (var scope = app.Services.CreateScope())
                 CONSTRAINT ""FK_ProductVisualizations_Products_ProductId"" FOREIGN KEY (""ProductId"") REFERENCES ""Products"" (""Id"") ON DELETE CASCADE
             );
         ");
+        db.Database.ExecuteSqlRaw(@"
+            CREATE TABLE IF NOT EXISTS ""app_theme"" (
+                ""id"" SERIAL PRIMARY KEY,
+                ""theme_name"" VARCHAR(100) NOT NULL,
+                ""preset_id"" VARCHAR(50) NOT NULL,
+                ""primary_color"" VARCHAR(20) NOT NULL,
+                ""secondary_color"" VARCHAR(20) NOT NULL,
+                ""background_color"" VARCHAR(20) NOT NULL,
+                ""surface_color"" VARCHAR(20) NOT NULL,
+                ""text_primary"" VARCHAR(20) NOT NULL,
+                ""text_secondary"" VARCHAR(20) NOT NULL,
+                ""border_color"" VARCHAR(20) NOT NULL,
+                ""button_background"" VARCHAR(20) NOT NULL,
+                ""button_text"" VARCHAR(20) NOT NULL,
+                ""sidebar_background"" VARCHAR(20) NOT NULL,
+                ""sidebar_text"" VARCHAR(20) NOT NULL,
+                ""navbar_background"" VARCHAR(20) NOT NULL,
+                ""navbar_text"" VARCHAR(20) NOT NULL,
+                ""card_background"" VARCHAR(20) NOT NULL,
+                ""input_background"" VARCHAR(20) NOT NULL,
+                ""success_color"" VARCHAR(20) NOT NULL DEFAULT '#16A34A',
+                ""warning_color"" VARCHAR(20) NOT NULL DEFAULT '#D97706',
+                ""error_color"" VARCHAR(20) NOT NULL DEFAULT '#DC2626',
+                ""hero_text_color"" VARCHAR(20) NOT NULL DEFAULT '#3B2416',
+                ""hero_tagline_color"" VARCHAR(20) NOT NULL DEFAULT '#6F4E37',
+                ""is_active"" BOOLEAN NOT NULL DEFAULT FALSE,
+                ""created_at"" TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT NOW(),
+                ""updated_at"" TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT NOW()
+            );
+            CREATE UNIQUE INDEX IF NOT EXISTS ""ux_app_theme_single_active"" ON ""app_theme"" (""is_active"") WHERE ""is_active"" = TRUE;
+            ALTER TABLE ""app_theme"" ENABLE ROW LEVEL SECURITY;
+            DO $$
+            BEGIN
+                IF NOT EXISTS (SELECT 1 FROM pg_policies WHERE tablename = 'app_theme' AND policyname = 'Allow public read active app_theme') THEN
+                    CREATE POLICY ""Allow public read active app_theme"" ON ""app_theme"" FOR SELECT USING (true);
+                END IF;
+            END $$;
+        ");
+
+        if (!db.AppThemes.Any())
+        {
+            var presets = new[]
+            {
+                ThemeService.CreateDefaultEntity(),
+                new Cafe.Model.Model.AppTheme
+                {
+                    ThemeName = "Pink (Rose & Berry)", PresetId = "rose",
+                    PrimaryColor = "#BE185D", SecondaryColor = "#F472B6", BackgroundColor = "#FDF2F8",
+                    SurfaceColor = "#FFFFFF", TextPrimary = "#500724", TextSecondary = "#9D174D",
+                    BorderColor = "#FBCFE8", ButtonBackground = "#BE185D", ButtonText = "#FFFFFF",
+                    SidebarBackground = "#FFF5F9", SidebarText = "#831843", NavbarBackground = "#FFF5F9",
+                    NavbarText = "#831843", CardBackground = "#FFFFFF", InputBackground = "#FFFFFF",
+                    HeroTextColor = "#831843", HeroTaglineColor = "#BE185D", IsActive = false
+                },
+                new Cafe.Model.Model.AppTheme
+                {
+                    ThemeName = "Blue (Ocean Breeze)", PresetId = "ocean",
+                    PrimaryColor = "#0284C7", SecondaryColor = "#38BDF8", BackgroundColor = "#EBF5FF",
+                    SurfaceColor = "#FFFFFF", TextPrimary = "#0F172A", TextSecondary = "#475569",
+                    BorderColor = "#BAE6FD", ButtonBackground = "#0284C7", ButtonText = "#FFFFFF",
+                    SidebarBackground = "#F8FBFF", SidebarText = "#0369A1", NavbarBackground = "#F8FBFF",
+                    NavbarText = "#0369A1", CardBackground = "#FFFFFF", InputBackground = "#FFFFFF",
+                    HeroTextColor = "#0C4A6E", HeroTaglineColor = "#0284C7", IsActive = false
+                },
+                new Cafe.Model.Model.AppTheme
+                {
+                    ThemeName = "Green (Matcha & Sage)", PresetId = "matcha",
+                    PrimaryColor = "#2D6A4F", SecondaryColor = "#74C69D", BackgroundColor = "#E8F3EA",
+                    SurfaceColor = "#FFFFFF", TextPrimary = "#1B4332", TextSecondary = "#52796F",
+                    BorderColor = "#B7E4C7", ButtonBackground = "#2D6A4F", ButtonText = "#FFFFFF",
+                    SidebarBackground = "#F4FAF5", SidebarText = "#1B4332", NavbarBackground = "#F4FAF5",
+                    NavbarText = "#1B4332", CardBackground = "#FFFFFF", InputBackground = "#FFFFFF",
+                    HeroTextColor = "#1B4332", HeroTaglineColor = "#2D6A4F", IsActive = false
+                },
+                new Cafe.Model.Model.AppTheme
+                {
+                    ThemeName = "Purple (Royal Lavender)", PresetId = "purple",
+                    PrimaryColor = "#7C3AED", SecondaryColor = "#A78BFA", BackgroundColor = "#F5F3FF",
+                    SurfaceColor = "#FFFFFF", TextPrimary = "#2E1065", TextSecondary = "#6D28D9",
+                    BorderColor = "#DDD6FE", ButtonBackground = "#7C3AED", ButtonText = "#FFFFFF",
+                    SidebarBackground = "#FAF5FF", SidebarText = "#4C1D95", NavbarBackground = "#FAF5FF",
+                    NavbarText = "#4C1D95", CardBackground = "#FFFFFF", InputBackground = "#FFFFFF",
+                    HeroTextColor = "#4C1D95", HeroTaglineColor = "#7C3AED", IsActive = false
+                },
+                new Cafe.Model.Model.AppTheme
+                {
+                    ThemeName = "Dark (Midnight Espresso)", PresetId = "midnight",
+                    PrimaryColor = "#D97706", SecondaryColor = "#F59E0B", BackgroundColor = "#14110F",
+                    SurfaceColor = "#221D1A", TextPrimary = "#F5EFE6", TextSecondary = "#A89F91",
+                    BorderColor = "#3B312B", ButtonBackground = "#D97706", ButtonText = "#FFFFFF",
+                    SidebarBackground = "#1B1714", SidebarText = "#FDE68A", NavbarBackground = "#1B1714",
+                    NavbarText = "#FDE68A", CardBackground = "#221D1A", InputBackground = "#2B2420",
+                    HeroTextColor = "#FDE68A", HeroTaglineColor = "#D6C7B2", IsActive = false
+                }
+            };
+            db.AppThemes.AddRange(presets);
+            db.SaveChanges();
+        }
     }
     catch (Exception ex)
     {
         var logger = scope.ServiceProvider.GetRequiredService<ILogger<Program>>();
-        logger.LogWarning(ex, "ProductVisualizations table setup check");
+        logger.LogWarning(ex, "Database startup schema/theme setup check");
     }
 }
 

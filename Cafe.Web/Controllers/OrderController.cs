@@ -50,13 +50,15 @@ namespace Cafe.Web.Controllers
 
         /// <summary>
         /// Retrieves a single order by ID or order number (e.g. 'ORD-1001').
+        /// Admin/Staff have full access; customers must provide matching guestId.
         /// Routes: GET /api/order/{id}, GET /api/orders/{id}
         /// </summary>
         [AllowAnonymous]
         [HttpGet("{id}")]
         [ProducesResponseType(typeof(OrderDto), 200)]
+        [ProducesResponseType(403)]
         [ProducesResponseType(404)]
-        public async Task<IActionResult> GetOrderById(string id)
+        public async Task<IActionResult> GetOrderById(string id, [FromQuery] string? guestId = null)
         {
             try
             {
@@ -66,19 +68,24 @@ namespace Cafe.Web.Controllers
                 {
                     return NotFound(new { message = $"Order '{id}' not found." });
                 }
+
+                if (!IsAuthorizedForOrder(order, guestId))
+                {
+                    return StatusCode(403, new { message = "You are not authorized to view this order." });
+                }
+
                 return Ok(order);
             }
-            catch (Exception ex)
+            catch (Exception)
             {
-                return StatusCode(500, new { message = "Failed to retrieve order.", error = ex.Message });
+                return StatusCode(500, new { message = "Failed to retrieve order." });
             }
         }
 
         /// <summary>
-        /// Creates a new order.
+        /// Creates a new order (Admin/Staff only; customers must use /api/customer/cart/checkout).
         /// Routes: POST /api/order, POST /api/orders
         /// </summary>
-        [AllowAnonymous]
         [HttpPost]
         [ProducesResponseType(typeof(OrderDto), 201)]
         [ProducesResponseType(400)]
@@ -98,9 +105,9 @@ namespace Cafe.Web.Controllers
             {
                 return BadRequest(new { message = ex.Message });
             }
-            catch (Exception ex)
+            catch (Exception)
             {
-                return StatusCode(500, new { message = "Failed to create order.", error = ex.Message });
+                return StatusCode(500, new { message = "Failed to create order." });
             }
         }
 
@@ -297,10 +304,9 @@ namespace Cafe.Web.Controllers
         }
 
         /// <summary>
-        /// Retrieves past orders for a specific customer by name (for customer profile orders tab).
+        /// Retrieves past orders for a specific customer by name (Admin/Staff only).
         /// Routes: GET /api/orders/customer/{customerName}, GET /api/customer/orders/customer/{customerName}
         /// </summary>
-        [AllowAnonymous]
         [HttpGet("customer/{customerName}")]
         [ProducesResponseType(typeof(List<OrderDto>), 200)]
         public async Task<IActionResult> GetCustomerOrders(string customerName)
@@ -310,26 +316,38 @@ namespace Cafe.Web.Controllers
                 var orders = await _orderRepository.GetCustomerOrdersAsync(customerName);
                 return Ok(orders);
             }
-            catch (Exception ex)
+            catch (Exception)
             {
-                return StatusCode(500, new { message = "Failed to load customer orders.", error = ex.Message });
+                return StatusCode(500, new { message = "Failed to load customer orders." });
             }
         }
 
         /// <summary>
-        /// Allows a customer or staff to cancel an order that is still pending or waiting for confirmation.
+        /// Allows a customer (with matching guestId) or staff to cancel an order that is still pending or waiting for confirmation.
         /// Routes: POST /api/orders/{id}/cancel, POST /api/customer/orders/{id}/cancel
         /// </summary>
         [AllowAnonymous]
         [HttpPost("{id}/cancel")]
         [ProducesResponseType(typeof(OrderDto), 200)]
         [ProducesResponseType(400)]
+        [ProducesResponseType(403)]
         [ProducesResponseType(404)]
-        public async Task<IActionResult> CancelOrder(string id, [FromBody] CancelOrderDto? request = null)
+        public async Task<IActionResult> CancelOrder(string id, [FromBody] CancelOrderDto? request = null, [FromQuery] string? guestId = null)
         {
             try
             {
                 id = UrlIdProtector.UnprotectIfEncrypted(id);
+                var existing = await _orderRepository.GetOrderByIdAsync(id);
+                if (existing == null)
+                {
+                    return NotFound(new { message = $"Order '{id}' not found." });
+                }
+
+                if (!IsAuthorizedForOrder(existing, guestId))
+                {
+                    return StatusCode(403, new { message = "You are not authorized to cancel this order." });
+                }
+
                 var cancelled = await _orderRepository.CancelCustomerOrderAsync(id, request?.Reason);
                 return Ok(cancelled);
             }
@@ -341,9 +359,9 @@ namespace Cafe.Web.Controllers
             {
                 return BadRequest(new { message = ex.Message });
             }
-            catch (Exception ex)
+            catch (Exception)
             {
-                return StatusCode(500, new { message = "Failed to cancel order.", error = ex.Message });
+                return StatusCode(500, new { message = "Failed to cancel order." });
             }
         }
 
@@ -354,12 +372,24 @@ namespace Cafe.Web.Controllers
         [AllowAnonymous]
         [HttpGet("{id}/reorder")]
         [ProducesResponseType(typeof(ReorderResponseDto), 200)]
+        [ProducesResponseType(403)]
         [ProducesResponseType(404)]
-        public async Task<IActionResult> GetReorderDetails(string id)
+        public async Task<IActionResult> GetReorderDetails(string id, [FromQuery] string? guestId = null)
         {
             try
             {
                 id = UrlIdProtector.UnprotectIfEncrypted(id);
+                var existing = await _orderRepository.GetOrderByIdAsync(id);
+                if (existing == null)
+                {
+                    return NotFound(new { message = $"Order '{id}' not found." });
+                }
+
+                if (!IsAuthorizedForOrder(existing, guestId))
+                {
+                    return StatusCode(403, new { message = "You are not authorized to access this order." });
+                }
+
                 var reorder = await _orderRepository.GetReorderDetailsAsync(id);
                 return Ok(reorder);
             }
@@ -367,10 +397,29 @@ namespace Cafe.Web.Controllers
             {
                 return NotFound(new { message = ex.Message });
             }
-            catch (Exception ex)
+            catch (Exception)
             {
-                return StatusCode(500, new { message = "Failed to load reorder details.", error = ex.Message });
+                return StatusCode(500, new { message = "Failed to load reorder details." });
             }
+        }
+
+        private bool IsAuthorizedForOrder(OrderDto order, string? queryGuestId)
+        {
+            if (User.Identity?.IsAuthenticated == true && (User.IsInRole("Admin") || User.IsInRole("Staff")))
+            {
+                return true;
+            }
+
+            var providedGuestId = !string.IsNullOrWhiteSpace(queryGuestId)
+                ? queryGuestId.Trim()
+                : Request.Headers["X-Guest-Id"].ToString().Trim();
+
+            if (string.IsNullOrWhiteSpace(providedGuestId) || string.IsNullOrWhiteSpace(order.Notes))
+            {
+                return false;
+            }
+
+            return order.Notes.Contains($"[GuestId: {providedGuestId}]", StringComparison.OrdinalIgnoreCase);
         }
     }
 }

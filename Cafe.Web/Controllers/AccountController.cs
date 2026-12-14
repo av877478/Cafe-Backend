@@ -5,6 +5,8 @@ using Cafe.Model.Model;
 using Cafe.Repository.Abstarct;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
+using Microsoft.Extensions.Logging;
 
 namespace Cafe.Web.Controllers
 {
@@ -13,10 +15,12 @@ namespace Cafe.Web.Controllers
     public class AccountController : ControllerBase
     {
         private readonly IAccountRepository _accountRepository;
+        private readonly ILogger<AccountController> _logger;
 
-        public AccountController(IAccountRepository accountRepository)
+        public AccountController(IAccountRepository accountRepository, ILogger<AccountController> logger)
         {
             _accountRepository = accountRepository;
+            _logger = logger;
         }
 
         /// <summary>
@@ -26,8 +30,10 @@ namespace Cafe.Web.Controllers
         [HttpPost("register")]
         [HttpPost("/api/admin/register")]
         [HttpPost("/api/admin/registration/start")]
+        [EnableRateLimiting("auth")]
         [ProducesResponseType(typeof(RegistrationCompletionResponseDto), 200)]
         [ProducesResponseType(400)]
+        [ProducesResponseType(403)]
         public async Task<IActionResult> RegisterAdmin([FromBody] RegistrationRequestDto request)
         {
             if (!ModelState.IsValid)
@@ -37,8 +43,13 @@ namespace Cafe.Web.Controllers
 
             try
             {
-                var response = await _accountRepository.RegisterAdminAsync(request);
+                bool isAuthenticatedAdmin = User.Identity?.IsAuthenticated == true && User.IsInRole("Admin");
+                var response = await _accountRepository.RegisterAdminAsync(request, isAuthenticatedAdmin);
                 return Ok(response);
+            }
+            catch (UnauthorizedAccessException ex)
+            {
+                return StatusCode(403, new { message = ex.Message });
             }
             catch (InvalidOperationException ex)
             {
@@ -46,7 +57,8 @@ namespace Cafe.Web.Controllers
             }
             catch (Exception ex)
             {
-                return StatusCode(500, new { message = "An error occurred while creating the account.", error = ex.Message });
+                _logger.LogError(ex, "Error during admin registration");
+                return StatusCode(500, new { message = "An error occurred while creating the account." });
             }
         }
 
@@ -56,6 +68,7 @@ namespace Cafe.Web.Controllers
         /// </summary>
         [HttpPost("login")]
         [HttpPost("/api/admin/login")]
+        [EnableRateLimiting("auth")]
         [ProducesResponseType(typeof(LoginResponseDto), 200)]
         [ProducesResponseType(401)]
         public async Task<IActionResult> Login([FromBody] LoginRequestDto request)
@@ -76,7 +89,8 @@ namespace Cafe.Web.Controllers
             }
             catch (Exception ex)
             {
-                return StatusCode(500, new { message = "An error occurred while logging in.", error = ex.Message });
+                _logger.LogError(ex, "Error during login");
+                return StatusCode(500, new { message = "An error occurred while logging in." });
             }
         }
 

@@ -162,14 +162,16 @@ namespace Cafe.Service
                     ? JsonSerializer.Serialize(itemDto.Customizations, JsonOptions)
                     : null;
 
-                decimal itemTotal = itemDto.TotalPrice > 0 ? itemDto.TotalPrice : itemDto.UnitPrice * itemDto.Quantity;
+                decimal unitPrice = Math.Max(0m, itemDto.UnitPrice);
+                int quantity = Math.Clamp(itemDto.Quantity, 1, 100);
+                decimal itemTotal = itemDto.TotalPrice > 0 ? itemDto.TotalPrice : unitPrice * quantity;
 
                 order.Items.Add(new OrderItem
                 {
                     ProductId = itemDto.ProductId.Trim(),
                     ProductName = itemDto.ProductName.Trim(),
-                    Quantity = itemDto.Quantity <= 0 ? 1 : itemDto.Quantity,
-                    UnitPrice = itemDto.UnitPrice,
+                    Quantity = quantity,
+                    UnitPrice = unitPrice,
                     TotalPrice = itemTotal,
                     CustomizationsJson = customJson
                 });

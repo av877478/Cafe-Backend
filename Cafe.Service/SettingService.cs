@@ -11,10 +11,12 @@ namespace Cafe.Service
     public class SettingService
     {
         private readonly ApplicationDbContext _context;
+        private readonly ThemeService? _themeService;
 
-        public SettingService(ApplicationDbContext context)
+        public SettingService(ApplicationDbContext context, ThemeService? themeService = null)
         {
             _context = context;
+            _themeService = themeService;
         }
 
         public async Task<CafeSettingsDto> GetSettingsAsync()
@@ -100,6 +102,11 @@ namespace Cafe.Service
             entity.UpdatedAt = DateTime.UtcNow;
 
             await _context.SaveChangesAsync();
+
+            if (dto.CustomerTheme != null && _themeService != null)
+            {
+                await _themeService.SyncFromCustomerThemeDtoAsync(dto.CustomerTheme);
+            }
 
             return MapToDto(entity);
         }

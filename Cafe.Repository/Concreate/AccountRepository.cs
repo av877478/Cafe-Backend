@@ -14,9 +14,9 @@ namespace Cafe.Repository.Concreate
             _accountService = accountService;
         }
 
-        public async Task<RegistrationCompletionResponseDto> RegisterAdminAsync(RegistrationRequestDto request)
+        public async Task<RegistrationCompletionResponseDto> RegisterAdminAsync(RegistrationRequestDto request, bool isAuthenticatedAdmin = false)
         {
-            return await _accountService.RegisterAdminAsync(request);
+            return await _accountService.RegisterAdminAsync(request, isAuthenticatedAdmin);
         }
 
         public async Task<LoginResponseDto> LoginAsync(LoginRequestDto request)

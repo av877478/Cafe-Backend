@@ -27,9 +27,16 @@ namespace Cafe.Service
 
         /// <summary>
         /// Registers a new Admin user with PBKDF2 hashed password and active status.
+        /// Public registration is permitted only for initial bootstrap when no Admin exists.
         /// </summary>
-        public async Task<RegistrationCompletionResponseDto> RegisterAdminAsync(RegistrationRequestDto request)
+        public async Task<RegistrationCompletionResponseDto> RegisterAdminAsync(RegistrationRequestDto request, bool isAuthenticatedAdmin = false)
         {
+            var anyAdminExists = await _dbContext.Users.AnyAsync(u => u.Role == "Admin");
+            if (anyAdminExists && !isAuthenticatedAdmin)
+            {
+                throw new UnauthorizedAccessException("Admin registration is restricted. Please sign in as an existing Admin to create new admin accounts.");
+            }
+
             var normalizedEmail = request.Email.Trim().ToLowerInvariant();
 
             // 1. Check if user already exists
@@ -140,7 +147,13 @@ namespace Cafe.Service
 
         public string GenerateJwtToken(User user, bool rememberMe)
         {
-            var jwtKey = _configuration["Jwt:Key"] ?? "zzK45SVMtqn9zNjnuD7YXVdshbdvrtvrxoO6zE2IEm";
+            var jwtKey = _configuration["Jwt:Key"];
+            if (string.IsNullOrWhiteSpace(jwtKey) ||
+                jwtKey.StartsWith("SET_STRONG_", StringComparison.OrdinalIgnoreCase) ||
+                jwtKey.Length < 32)
+            {
+                throw new InvalidOperationException("Jwt:Key is not properly configured.");
+            }
             var issuer = _configuration["Jwt:Issuer"] ?? "Cafe";
             var audience = _configuration["Jwt:Audience"] ?? "Cafe Api";
 

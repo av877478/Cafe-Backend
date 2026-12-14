@@ -32,11 +32,17 @@ namespace Cafe.Web.Controllers
             try
             {
                 var settings = await _settingRepository.GetSettingsAsync();
+                bool isAdmin = User.Identity?.IsAuthenticated == true && User.IsInRole("Admin");
+                if (!isAdmin)
+                {
+                    settings.Notifications = null!;
+                    settings.Security = null!;
+                }
                 return Ok(settings);
             }
-            catch (Exception ex)
+            catch (Exception)
             {
-                return StatusCode(500, new { message = "Failed to retrieve cafe settings.", error = ex.Message });
+                return StatusCode(500, new { message = "Failed to retrieve cafe settings." });
             }
         }
 
@@ -60,9 +66,9 @@ namespace Cafe.Web.Controllers
                 var updated = await _settingRepository.UpdateSettingsAsync(dto);
                 return Ok(updated);
             }
-            catch (Exception ex)
+            catch (Exception)
             {
-                return StatusCode(500, new { message = "Failed to update cafe settings.", error = ex.Message });
+                return StatusCode(500, new { message = "Failed to update cafe settings." });
             }
         }
     }

@@ -24,7 +24,7 @@ namespace Cafe.Service
             ".obj"
         };
 
-        // Supported Image formats (Any image upload extension)
+        // Supported Image formats (SVG excluded to prevent stored XSS)
         private static readonly HashSet<string> AllowedImageExtensions = new(StringComparer.OrdinalIgnoreCase)
         {
             ".jpg",
@@ -33,7 +33,6 @@ namespace Cafe.Service
             ".webp",
             ".avif",
             ".gif",
-            ".svg",
             ".bmp",
             ".ico",
             ".tiff",
@@ -92,6 +91,8 @@ namespace Cafe.Service
                 throw new InvalidOperationException($"Unsupported file format '{extension}'. Allowed formats: {string.Join(", ", allowedExtensions)}");
             }
 
+            await ValidateMagicBytesAsync(fileStream, extension);
+
             var baseDir = AppContext.BaseDirectory;
             var uploadsFolder = Path.Combine(baseDir, "wwwroot", "uploads", subFolder);
 
@@ -117,19 +118,60 @@ namespace Cafe.Service
             return $"/uploads/{subFolder}/{uniqueFileName}";
         }
 
+        private static async Task ValidateMagicBytesAsync(Stream fileStream, string extension)
+        {
+            if (!fileStream.CanSeek) return;
+
+            long originalPos = fileStream.Position;
+            byte[] header = new byte[12];
+            int bytesRead = await fileStream.ReadAsync(header, 0, header.Length);
+            fileStream.Position = originalPos;
+
+            if (bytesRead < 4)
+            {
+                throw new InvalidOperationException("File is too small or corrupted.");
+            }
+
+            bool valid = extension switch
+            {
+                ".jpg" or ".jpeg" or ".jfif" or ".pjpeg" or ".pjp" => header[0] == 0xFF && header[1] == 0xD8 && header[2] == 0xFF,
+                ".png" => header[0] == 0x89 && header[1] == 0x50 && header[2] == 0x4E && header[3] == 0x47,
+                ".gif" => header[0] == 0x47 && header[1] == 0x49 && header[2] == 0x46 && header[3] == 0x38,
+                ".bmp" => header[0] == 0x42 && header[1] == 0x4D,
+                ".webp" => bytesRead >= 12 && header[0] == 0x52 && header[1] == 0x49 && header[2] == 0x46 && header[3] == 0x46 &&
+                           header[8] == 0x57 && header[9] == 0x45 && header[10] == 0x42 && header[11] == 0x50,
+                ".glb" => header[0] == 0x67 && header[1] == 0x6C && header[2] == 0x54 && header[3] == 0x46, // "glTF"
+                ".usdz" => header[0] == 0x50 && header[1] == 0x4B, // ZIP "PK"
+                _ => true
+            };
+
+            if (!valid)
+            {
+                throw new InvalidOperationException($"File content does not match the declared '{extension}' format.");
+            }
+        }
+
         public Task<bool> DeleteFileAsync(string fileUrl)
         {
             if (string.IsNullOrWhiteSpace(fileUrl)) return Task.FromResult(false);
 
             try
             {
+                var uploadsRoot = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "wwwroot", "uploads"));
                 var cleanPath = fileUrl.TrimStart('/');
-                var filePath = Path.Combine(AppContext.BaseDirectory, "wwwroot", cleanPath.Replace('/', Path.DirectorySeparatorChar));
+                var candidatePath = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "wwwroot", cleanPath.Replace('/', Path.DirectorySeparatorChar)));
 
-                if (File.Exists(filePath))
+                // Prevent path traversal outside wwwroot/uploads
+                if (!candidatePath.StartsWith(uploadsRoot + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase))
                 {
-                    File.Delete(filePath);
-                    _logger.LogInformation("Deleted file: {Path}", filePath);
+                    _logger.LogWarning("Blocked path traversal attempt in DeleteFileAsync: {Url}", fileUrl);
+                    return Task.FromResult(false);
+                }
+
+                if (File.Exists(candidatePath))
+                {
+                    File.Delete(candidatePath);
+                    _logger.LogInformation("Deleted file: {Path}", candidatePath);
                     return Task.FromResult(true);
                 }
             }

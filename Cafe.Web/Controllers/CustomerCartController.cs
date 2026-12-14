@@ -3,6 +3,7 @@ using System.Threading.Tasks;
 using Cafe.Model.Model;
 using Cafe.Repository.Abstarct;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 
 namespace Cafe.Web.Controllers
 {
@@ -37,9 +38,9 @@ namespace Cafe.Web.Controllers
                 var response = await _cartRepository.ValidateAndPriceCartAsync(request);
                 return Ok(response);
             }
-            catch (Exception ex)
+            catch (Exception)
             {
-                return StatusCode(500, new { message = "Failed to validate cart items.", error = ex.Message });
+                return StatusCode(500, new { message = "Failed to validate cart items." });
             }
         }
 
@@ -48,6 +49,7 @@ namespace Cafe.Web.Controllers
         /// Routes: POST /api/customer/cart/checkout, POST /api/cart/checkout
         /// </summary>
         [HttpPost("checkout")]
+        [EnableRateLimiting("checkout")]
         [ProducesResponseType(typeof(OrderDto), 200)]
         [ProducesResponseType(400)]
         public async Task<IActionResult> CheckoutCart([FromBody] CartCheckoutRequestDto request)
@@ -70,9 +72,9 @@ namespace Cafe.Web.Controllers
             {
                 return BadRequest(new { message = ex.Message });
             }
-            catch (Exception ex)
+            catch (Exception)
             {
-                return StatusCode(500, new { message = "Failed to complete checkout.", error = ex.Message });
+                return StatusCode(500, new { message = "Failed to complete checkout." });
             }
         }
 
@@ -89,9 +91,9 @@ namespace Cafe.Web.Controllers
                 var settings = await _cartRepository.GetCheckoutSettingsAsync();
                 return Ok(settings);
             }
-            catch (Exception ex)
+            catch (Exception)
             {
-                return StatusCode(500, new { message = "Failed to retrieve checkout settings.", error = ex.Message });
+                return StatusCode(500, new { message = "Failed to retrieve checkout settings." });
             }
         }
     }

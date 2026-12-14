@@ -101,15 +101,11 @@ namespace Cafe.Service
                     }
                     catch
                     {
-                        // Fallback to client's supplied unit price if deserialization fails
-                        if (item.UnitPrice.HasValue && item.UnitPrice.Value >= product.BasePrice)
-                        {
-                            unitPrice = item.UnitPrice.Value;
-                        }
+                        // Do not fall back to client-supplied price if customization JSON fails to parse
                     }
                 }
 
-                int qty = Math.Max(1, item.Quantity);
+                int qty = Math.Clamp(item.Quantity, 1, 100);
                 decimal itemTotal = unitPrice * qty;
                 subtotal += itemTotal;
 
@@ -225,7 +221,8 @@ namespace Cafe.Service
                 TableNumber = tableNumber,
                 GuestId = request.GuestId?.Trim(),
                 ServiceType = string.IsNullOrWhiteSpace(request.ServiceType) ? "Dine-In" : request.ServiceType.Trim(),
-                PaymentStatus = string.IsNullOrWhiteSpace(request.PaymentStatus) ? "Pending" : request.PaymentStatus.Trim(),
+                // Never trust client-supplied PaymentStatus; orders start Pending until verified by Staff/Admin or payment webhook
+                PaymentStatus = "Pending",
                 PaymentMethod = string.IsNullOrWhiteSpace(request.PaymentMethod) ? "Online" : request.PaymentMethod.Trim(),
                 TransactionId = request.TransactionId,
                 Subtotal = validation.Subtotal,
