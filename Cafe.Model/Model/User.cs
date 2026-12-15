@@ -46,7 +46,8 @@ namespace Cafe.Model.Model
         [MaxLength(50)]
         public string AccountStatus { get; set; } = "ACTIVE"; // ACTIVE, PENDING_APPROVAL, SUSPENDED
 
-        public bool IsEmailVerified { get; set; } = true;
+        [Column("is_veryfied")]
+        public bool IsEmailVerified { get; set; } = false;
 
         public bool PrivacyPolicyAccepted { get; set; } = true;
 

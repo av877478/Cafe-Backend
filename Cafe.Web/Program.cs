@@ -33,6 +33,7 @@ builder.Services.AddDbContext<ApplicationDbContext>(options =>
 // --------------------------------------------------
 // 3. Dependency Injection (Pattern: Controller -> IRepository -> Repository -> Service)
 // --------------------------------------------------
+builder.Services.AddScoped<EmailService>();
 builder.Services.AddScoped<AccountService>();
 builder.Services.AddScoped<IAccountRepository, AccountRepository>();
 
@@ -296,6 +297,9 @@ using (var scope = app.Services.CreateScope())
     try
     {
         var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        db.Database.ExecuteSqlRaw(@"
+            ALTER TABLE ""Users"" ADD COLUMN IF NOT EXISTS ""is_veryfied"" BOOLEAN NOT NULL DEFAULT FALSE;
+        ");
         db.Database.ExecuteSqlRaw(@"
             ALTER TABLE ""Settings"" ADD COLUMN IF NOT EXISTS ""CustomerThemeJson"" TEXT NOT NULL DEFAULT '';
             ALTER TABLE ""Settings"" ADD COLUMN IF NOT EXISTS ""EnableCustomerGame"" BOOLEAN NOT NULL DEFAULT FALSE;

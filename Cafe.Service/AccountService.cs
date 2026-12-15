@@ -16,27 +16,23 @@ namespace Cafe.Service
     {
         private readonly ApplicationDbContext _dbContext;
         private readonly IConfiguration _configuration;
+        private readonly EmailService _emailService;
 
-        public AccountService(ApplicationDbContext dbContext, IConfiguration configuration)
+        public AccountService(ApplicationDbContext dbContext, IConfiguration configuration, EmailService emailService)
         {
             _dbContext = dbContext;
             _configuration = configuration;
+            _emailService = emailService;
         }
 
         #region Register Admin
 
         /// <summary>
-        /// Registers a new Admin user with PBKDF2 hashed password and active status.
-        /// Public registration is permitted only for initial bootstrap when no Admin exists.
+        /// Registers a new Admin user with PBKDF2 hashed password and IsEmailVerified = false.
+        /// Sends a verification request email to the main admin so they can verify the account in the database.
         /// </summary>
         public async Task<RegistrationCompletionResponseDto> RegisterAdminAsync(RegistrationRequestDto request, bool isAuthenticatedAdmin = false)
         {
-            var anyAdminExists = await _dbContext.Users.AnyAsync(u => u.Role == "Admin");
-            if (anyAdminExists && !isAuthenticatedAdmin)
-            {
-                throw new UnauthorizedAccessException("Admin registration is restricted. Please sign in as an existing Admin to create new admin accounts.");
-            }
-
             var normalizedEmail = request.Email.Trim().ToLowerInvariant();
 
             // 1. Check if user already exists
@@ -60,7 +56,7 @@ namespace Cafe.Service
                 Address = request.Address.Trim(),
                 Role = "Admin",
                 AccountStatus = "ACTIVE",
-                IsEmailVerified = true,
+                IsEmailVerified = false,
                 PrivacyPolicyAccepted = request.PrivacyPolicyAccepted,
                 CreatedAt = DateTime.UtcNow
             };
@@ -68,12 +64,14 @@ namespace Cafe.Service
             await _dbContext.Users.AddAsync(adminUser);
             await _dbContext.SaveChangesAsync();
 
+            await _emailService.SendAdminRegistrationNotificationAsync(adminUser);
+
             return new RegistrationCompletionResponseDto
             {
                 RegistrationCompleted = true,
-                EmailVerified = true,
-                AccountStatus = adminUser.AccountStatus,
-                Message = "Your admin account has been created successfully.",
+                EmailVerified = false,
+                AccountStatus = "PENDING_APPROVAL",
+                Message = "Your admin account has been registered and is pending verification by the main admin.",
                 AdminName = adminUser.FirstName
             };
         }
@@ -97,6 +95,11 @@ namespace Cafe.Service
             if (!VerifyPassword(request.Password, user.PasswordHash, user.PasswordSalt))
             {
                 throw new UnauthorizedAccessException("Invalid email or password.");
+            }
+
+            if (!user.IsEmailVerified)
+            {
+                throw new UnauthorizedAccessException("Your account is not veryfied.");
             }
 
             if (user.AccountStatus == "SUSPENDED")

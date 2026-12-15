@@ -12,8 +12,8 @@ using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
 namespace Cafe.Data.Migrations
 {
     [DbContext(typeof(ApplicationDbContext))]
-    [Migration("20261215055720_new database genrate")]
-    partial class newdatabasegenrate
+    [Migration("20261215111355_user table add column is_veryfied ")]
+    partial class usertableaddcolumnis_veryfied
     {
         /// <inheritdoc />
         protected override void BuildTargetModel(ModelBuilder modelBuilder)
@@ -832,7 +832,10 @@ namespace Cafe.Data.Migrations
                         .HasColumnType("character varying(50)");
 
                     b.Property<bool>("IsEmailVerified")
-                        .HasColumnType("boolean");
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false)
+                        .HasColumnName("is_veryfied");
 
                     b.Property<DateTime?>("LastLoginAt")
                         .HasColumnType("timestamp with time zone");

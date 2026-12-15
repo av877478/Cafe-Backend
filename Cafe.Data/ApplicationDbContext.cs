@@ -37,6 +37,7 @@ namespace Cafe.Data
                 entity.Property(e => e.MobileNumber).IsRequired().HasMaxLength(20);
                 entity.Property(e => e.Role).IsRequired().HasMaxLength(50).HasDefaultValue("Admin");
                 entity.Property(e => e.AccountStatus).IsRequired().HasMaxLength(50).HasDefaultValue("ACTIVE");
+                entity.Property(e => e.IsEmailVerified).HasColumnName("is_veryfied").HasDefaultValue(false);
             });
 
             modelBuilder.Entity<RegistrationChallenge>(entity =>
