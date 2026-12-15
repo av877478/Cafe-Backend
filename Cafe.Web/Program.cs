@@ -299,6 +299,13 @@ using (var scope = app.Services.CreateScope())
         var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
         db.Database.ExecuteSqlRaw(@"
             ALTER TABLE ""Users"" ADD COLUMN IF NOT EXISTS ""is_veryfied"" BOOLEAN NOT NULL DEFAULT FALSE;
+            DO $$
+            BEGIN
+                IF EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema = 'public' AND table_name = 'Users' AND column_name = 'IsEmailVerified') THEN
+                    ALTER TABLE ""Users"" ALTER COLUMN ""IsEmailVerified"" SET DEFAULT FALSE;
+                    ALTER TABLE ""Users"" ALTER COLUMN ""IsEmailVerified"" DROP NOT NULL;
+                END IF;
+            END $$;
         ");
         db.Database.ExecuteSqlRaw(@"
             ALTER TABLE ""Settings"" ADD COLUMN IF NOT EXISTS ""CustomerThemeJson"" TEXT NOT NULL DEFAULT '';
